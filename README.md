@@ -57,7 +57,31 @@ BLC_PATH=/path/to/blue-life-commons npm run dev
 | `get_active_missions` | partial | List field missions (logistics surfaced; interaction guidance gated) |
 | `lookup_source` | no | Provenance: which artifacts cite a URL/title |
 | `validate_artifact` | n/a | Contributor self-check of frontmatter before a PR |
+| `get_reviewed_impact` | **yes** | Read reviewed field outcomes and their evidence from the public impact ledger |
 | `obis_gbif_passthrough` | external | Live OBIS occurrences, explicitly labelled `unreviewed: true` |
+
+## Reviewed field outcomes
+
+Call `get_reviewed_impact` with `{}` using the stdio setup above. The server still needs
+`BLC_PATH` at startup. This tool uses one public GET to
+[the Commons v1 summary](https://bluelifecommons.org/impact/summary.json). No API key
+or partner records are sent. The website decides which receipts have passed review.
+The tool checks the summary structure, event uniqueness, units and sums. It does
+not independently verify the partner's measurements or follow receipt links.
+
+Read each outcome with its own unit and cite its receipt's `artifact` and `source`.
+A null value means no reviewed receipts in that category. An entirely empty ledger
+returns `status: "no_reviewed_receipts"`. A missing endpoint, timeout, malformed
+payload or inconsistent total returns `isError: true`, `servable: false`,
+`status: "unavailable"` and `data: null`. Expect this until the site publishes the
+v1 endpoint. Never substitute zero or a global estimate.
+
+Example prompts
+
+- “Use get_reviewed_impact. Break out plastic collected offshore, along shorelines
+  and in rivers. Link each event to its evidence and label missing measures.”
+- “Report 12-month coral survivors and restored hectares separately. Show the
+  whale risk actions and fish surveys without inferring the number of animals saved.”
 
 ## Why a separate repo (not inside ocean-intelligence-system)
 

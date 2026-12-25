@@ -14,6 +14,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { readImpact } from "./impact.js";
 import {
   loadCorpus,
   assertServable,
@@ -198,6 +199,21 @@ server.registerTool(
     if (Array.isArray(parsed.sources) && parsed.sources.length === 0)
       errors.push("sources is empty — every factual artifact needs at least one source");
     return text(envelope({ valid: errors.length === 0 }, undefined, { errors }));
+  },
+);
+
+server.registerTool(
+  "get_reviewed_impact",
+  {
+    title: "Read the Blue Life Commons impact ledger",
+    description:
+      "Fetch reviewed field outcomes and their receipts. Keep ocean, shoreline and river plastic separate. Null means no reviewed receipts. Surveys and risk actions cannot establish how many animals were saved.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  },
+  async () => {
+    const { data, ...details } = await readImpact();
+    return { ...text(envelope(data, undefined, details)), isError: !details.servable };
   },
 );
 
