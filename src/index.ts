@@ -207,7 +207,7 @@ server.registerTool(
   {
     title: "Read the Blue Life Commons impact ledger",
     description:
-      "Fetch reviewed field outcomes and their receipts. Keep ocean, shoreline and river plastic separate. Null means no reviewed receipts. Surveys and risk actions cannot establish how many animals were saved.",
+      "Fetch reviewed field outcomes and their receipts. Keep ocean, shoreline and river plastic separate. Zero is measured. Null means no reviewed receipts. Surveys and risk actions cannot establish how many animals were saved.",
     inputSchema: {},
     annotations: { readOnlyHint: true, openWorldHint: true },
   },

@@ -15,16 +15,17 @@ const units = new Map([
 const httpsUrl = z.string().max(2048).refine((value) => {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && url.href === value;
+    return url.protocol === "https:" && !url.username && !url.password &&
+      !url.search && !url.hash && url.href === value;
   } catch {
     return false;
   }
 });
-const amount = z.number().finite().positive();
+const amount = z.number().finite().nonnegative();
 const receipt = z.object({
-  eventId: z.string().regex(/^[a-z0-9][a-z0-9_-]*$/),
+  eventId: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,95}$/),
   source: httpsUrl,
-  artifact: httpsUrl.refine((value) => /^https:\/\/bluelifecommons\.org\/[^?#]+$/.test(value)),
+  artifact: httpsUrl.refine((value) => /^https:\/\/bluelifecommons\.org\/research\/[a-z0-9-]+$/.test(value)),
   value: amount,
 }).strict();
 const outcome = z.object({
@@ -41,6 +42,8 @@ const summary = z.object({
 }).strict().refine(({ outcomes }) => {
   const seen = new Set<string>();
   const events = new Set<string>();
+  const records = new Set<string>();
+  const evidence = new Set<string>();
   for (const row of outcomes) {
     if (units.get(row.id) !== row.unit || seen.has(row.id)) return false;
     seen.add(row.id);
@@ -48,8 +51,10 @@ const summary = z.object({
     const scale = row.unit === "kg" || row.unit === "ha" ? 1000 : 1;
     let total = 0;
     for (const item of row.receipts) {
-      if (events.has(item.eventId)) return false;
+      if (events.has(item.eventId) || records.has(item.artifact) || evidence.has(item.source)) return false;
       events.add(item.eventId);
+      records.add(item.artifact);
+      evidence.add(item.source);
       const n = Math.round(item.value * scale);
       total += n;
       if (n / scale !== item.value || !Number.isSafeInteger(total)) return false;
@@ -81,7 +86,7 @@ export async function readImpact(request: typeof fetch = fetch) {
       sources: [...sources, ...Array.from(links, (url) => ({ url }))],
       servable: true,
       status: published ? "published" : "no_reviewed_receipts",
-      note: "Null means no reviewed receipts. Risk actions and surveys do not measure animals saved.",
+      note: "Zero is measured. Null means no reviewed receipts. Risk actions and surveys do not measure animals saved.",
     };
   } catch {
     return {

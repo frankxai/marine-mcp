@@ -9,6 +9,10 @@ const sample = {
   value: 0.1,
 };
 
+function otherReceipt(id: string, value: number) {
+  return { eventId: id, value, source: sample.source + "-" + id, artifact: sample.artifact + "-" + id };
+}
+
 function fixture() {
   const outcomes = [
     ["ocean_plastic_kg", "kg"],
@@ -44,14 +48,43 @@ test("calls the fixed endpoint and preserves all unknown outcomes as null", asyn
 
 test("reconciles decimal values, preserves receipt provenance and keeps streams separate", async () => {
   const doc = fixture();
-  doc.outcomes[0].receipts.push(sample, { ...sample, eventId: "test_2", value: 0.2 });
+  doc.outcomes[0].receipts.push(sample, otherReceipt("test-2", 0.2));
   doc.outcomes[0].value = 0.3;
-  doc.outcomes[5].receipts.push({ ...sample, eventId: "fish_1", value: 1 });
+  doc.outcomes[5].receipts.push(otherReceipt("fish-1", 1));
   doc.outcomes[5].value = 1;
   const result = await requestFor(doc);
   assert.equal(result.status, "published");
   assert.deepEqual(result.data, doc);
-  assert.deepEqual(result.sources.map((s) => s.url), [doc.ledger, summaryUrl, sample.artifact, sample.source]);
+  const citations = doc.outcomes.flatMap((row) => row.receipts.flatMap((r) => [r.artifact, r.source]));
+  assert.deepEqual(result.sources.map((s) => s.url), [doc.ledger, summaryUrl, ...citations]);
+});
+
+test("a measured zero carries evidence while a missing follow-up stays null", async () => {
+  const doc = fixture();
+  const coral = doc.outcomes[3];
+  coral.receipts.push(otherReceipt("cohort-1", 0));
+  coral.value = 0;
+  const result = await requestFor(doc);
+  assert.equal(result.status, "published");
+  assert.deepEqual(result.data, doc);
+  assert.equal(result.sources.length, 4);
+  coral.value = null;
+  assert.equal((await requestFor(doc)).servable, false);
+});
+
+test("rejects repeated events, research records and sources independently across measures", async () => {
+  for (const key of ["eventId", "artifact", "source"] as const) {
+    const doc = fixture();
+    doc.outcomes[0].receipts.push(sample);
+    doc.outcomes[0].value = sample.value;
+    const second = otherReceipt("test-2", 0.2);
+    second[key] = sample[key];
+    doc.outcomes[1].receipts.push(second);
+    doc.outcomes[1].value = second.value;
+    const result = await requestFor(doc);
+    assert.equal(result.servable, false, key);
+    assert.equal(result.data, null, key);
+  }
 });
 
 test("never publishes a partial or inconsistent summary", async () => {
@@ -65,11 +98,15 @@ test("never publishes a partial or inconsistent summary", async () => {
     mismatch: (d) => { d.outcomes[0].value = 1; },
     empty: (d) => { d.outcomes[0].value = null; },
     zero: (d) => { d.outcomes[1].value = 0; },
-    duplicateEvent: (d) => { d.outcomes[1].receipts.push(sample); d.outcomes[1].value = 0.1; },
+    negative: (d) => { d.outcomes[0].value = d.outcomes[0].receipts[0].value = -1; },
     precision: (d) => { d.outcomes[0].value = d.outcomes[0].receipts[0].value = 0.0001; },
-    fractionalSurvey: (d) => { d.outcomes[5].receipts.push({ ...sample, eventId: "test-3" }); d.outcomes[5].value = 0.1; },
+    fractionalSurvey: (d) => { d.outcomes[5].receipts.push(otherReceipt("test-3", 0.1)); d.outcomes[5].value = 0.1; },
     source: (d) => { d.outcomes[0].receipts[0].source = "http://example.org/audit"; },
     artifact: (d) => { d.outcomes[0].receipts[0].artifact = "https://example.org/not-a-record"; },
+    wrongPath: (d) => { d.outcomes[0].receipts[0].artifact = "https://bluelifecommons.org/species/test"; },
+    nestedPath: (d) => { d.outcomes[0].receipts[0].artifact += "/draft"; },
+    sourceQuery: (d) => { d.outcomes[0].receipts[0].source += "?id=test"; },
+    sourceHash: (d) => { d.outcomes[0].receipts[0].source += "#draft"; },
     event: (d) => { d.outcomes[0].receipts[0].eventId = "test 1"; },
     extra: (d) => { Object.assign(d.outcomes[0].receipts[0], { internal: "draft" }); },
   };

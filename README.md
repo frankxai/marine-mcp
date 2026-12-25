@@ -66,11 +66,16 @@ Call `get_reviewed_impact` with `{}` using the stdio setup above. The server sti
 `BLC_PATH` at startup. This tool uses one public GET to
 [the Commons v1 summary](https://bluelifecommons.org/impact/summary.json). No API key
 or partner records are sent. The website decides which receipts have passed review.
-The tool checks the summary structure, event uniqueness, units and sums. It does
+The tool checks units and sums. It rejects duplicate events, research records
+or evidence links across all measures. Each artifact must point to a Commons
+`/research/<slug>` page and each source must be a canonical HTTPS link without
+credentials, query or fragment. The tool does
 not independently verify the partner's measurements or follow receipt links.
 
 Read each outcome with its own unit and cite its receipt's `artifact` and `source`.
-A null value means no reviewed receipts in that category. An entirely empty ledger
+A measured zero needs evidence. For example, when a survey documents that no
+colonies in a tracked cohort survived 12 months, the result is 0. A missing
+follow-up has no reviewed receipt, so the value stays null. An entirely empty ledger
 returns `status: "no_reviewed_receipts"`. A missing endpoint, timeout, malformed
 payload or inconsistent total returns `isError: true`, `servable: false`,
 `status: "unavailable"` and `data: null`. Expect this until the site publishes the
